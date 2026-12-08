@@ -26,8 +26,15 @@ class test(unittest.TestCase):
         test_dir = os.path.dirname(__file__)
 
         model = lineage_population_model(device = "cpu")
-        pred = model.predict(image_path = test_dir + "/" + "sample_data/images/embryo_sample.png")
+        img_path = test_dir + "/" + "sample_data/images/embryo_sample.png"
+        pred = model.predict(image_path = img_path)
         self.assertTrue(isinstance(pred, dict), "should be dict")
+        for k, v in pred.items():
+            self.assertTrue(np.issubdtype(type(v), np.integer), f"{k} should be integer dtype")
+            self.assertGreaterEqual(int(v), 0)
+
+        arr_pred = model.predict(image = cv2.imread(img_path, 0))
+        self.assertEqual(pred, arr_pred, "numpy array prediction must match image_path prediction")
 
         video_pred = model.predict_from_video(video_path = test_dir + "/" + "sample_data/videos/embryo_timelapse.mov", save_csv = False, csv_name = "sample_preds/video_preds.csv", ignore_first_n_frames= 10, ignore_last_n_frames= 10 )
         self.assertTrue(isinstance(video_pred, pd.DataFrame), "should be dict")
@@ -49,8 +56,13 @@ class test(unittest.TestCase):
         test_dir = os.path.dirname(__file__)
 
         segmentor = cell_membrane_segmentor()
-        seg_pred = segmentor.predict(image_path = test_dir + "/" + "sample_data/images/seg_sample.jpg", centroid_mode =False )
+        seg_img_path = test_dir + "/" + "sample_data/images/seg_sample.jpg"
+        seg_pred = segmentor.predict(image_path = seg_img_path, centroid_mode =False )
         self.assertTrue(isinstance(seg_pred, np.ndarray), "should be numpy.ndarray")
+        self.assertEqual(seg_pred.shape, (250, 350))
+        self.assertTrue(np.issubdtype(seg_pred.dtype, np.floating), "output dtype should be floating")
+        seg_pred_arr = segmentor.predict(image = cv2.imread(seg_img_path, 0), centroid_mode = False)
+        self.assertTrue(np.allclose(seg_pred, seg_pred_arr), "numpy array prediction must match image_path prediction")
 
         seg_pred, centroids = segmentor.predict(image_path = test_dir + "/" + "sample_data/images/seg_sample.jpg", centroid_mode = True )
         self.assertTrue(isinstance(seg_pred, np.ndarray), "should be numpy.ndarray")
@@ -67,10 +79,15 @@ class test(unittest.TestCase):
         test_dir = os.path.dirname(__file__)
 
         segmentor = cell_nucleus_segmentor()
-        seg_pred = segmentor.predict(image_path = test_dir + "/" + "sample_data/images/nucleus_seg_sample.png")
+        nuc_img_path = test_dir + "/" + "sample_data/images/nucleus_seg_sample.png"
+        seg_pred = segmentor.predict(image_path = nuc_img_path)
 
         #cv2.imwrite(test_dir+"/generated_images/nucleus_seg_inference.png", seg_pred*255)
         self.assertTrue(isinstance(seg_pred, np.ndarray), "should be numpy.ndarray")
+        self.assertEqual(seg_pred.shape, (250, 350))
+        self.assertTrue(np.issubdtype(seg_pred.dtype, np.floating), "output dtype should be floating")
+        seg_pred_arr = segmentor.predict(image = cv2.imread(nuc_img_path, 0))
+        self.assertTrue(np.allclose(seg_pred, seg_pred_arr), "numpy array prediction must match image_path prediction")
 
 if __name__ == '__main__':
 

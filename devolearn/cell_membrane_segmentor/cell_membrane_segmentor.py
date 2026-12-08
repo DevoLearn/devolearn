@@ -124,17 +124,19 @@ class cell_membrane_segmentor(InferenceEngine):
         tensor = self.mini_transform(image_grayscale_numpy).unsqueeze(0).to(self.device)
         return tensor
 
-    def predict(self, image_path, pred_size = (350,250), centroid_mode = False, color_mode = False):
-        """Loads an image from image_path and converts it to grayscale, 
+    def predict(self, image_path = None, pred_size = (350,250), centroid_mode = False, color_mode = False, image = None):
+        """Loads an image from image_path (or uses a provided numpy array) and converts it to grayscale, 
         then passes it through the model and returns centroids of the segmented features.
         reference{
             https://github.com/DevoLearn/devolearn#segmenting-the-c-elegans-embryo
         }
 
         Args:
-            image_path (str): path to image
+            image_path (str, optional): path to image. Defaults to None.
             pred_size (tuple, optional): size of output image,(width,height). Defaults to (350,250).
             centroid_mode (bool, optional): set to true to return both the segmented image and the list of centroids. Defaults to False.
+            color_mode (bool, optional): set to true for 3-channel centroid image. Defaults to False.
+            image (np.ndarray, optional): in-memory numpy array image. Defaults to None.
 
         Returns:
             centroid_mode set to False:
@@ -148,7 +150,12 @@ class cell_membrane_segmentor(InferenceEngine):
                     list : list of centroids.
         """
 
-        im = cv2.imread(image_path,0)
+        if image is not None:
+            im = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+        elif image_path is not None:
+            im = cv2.imread(image_path, 0)
+        else:
+            raise ValueError("Either image_path or image must be provided.")
 
         tensor = self.preprocess(im)
 
