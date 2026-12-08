@@ -60,8 +60,8 @@ class lineage_population_model(InferenceEngine):
                                             transforms.Normalize((0.5,), (0.5,))
                                             ])
 
-    def predict(self, image_path):
-        """Loads an image from image_path and converts it to grayscale, 
+    def predict(self, image_path = None, image = None):
+        """Loads an image from image_path (or uses a provided numpy array) and converts it to grayscale, 
         then passes it though the model and returns a dictionary 
         with the scaled output (see self.scaler)
 
@@ -70,12 +70,18 @@ class lineage_population_model(InferenceEngine):
         }
 
         Args:
-            image_path (str): path to image.
+            image_path (str, optional): path to image. Defaults to None.
+            image (np.ndarray, optional): in-memory numpy array image. Defaults to None.
 
         Returns:
             dict: dictionary containing the cell population values
         """
-        image = cv2.imread(image_path, 0)
+        if image is not None:
+            image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+        elif image_path is not None:
+            image = cv2.imread(image_path, 0)
+        else:
+            raise ValueError("Either image_path or image must be provided.")
         image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
         tensor = self.transforms(image).unsqueeze(0).to(self.device)
         pred = self.model(tensor).detach().cpu().numpy().reshape(1,-1)

@@ -79,24 +79,30 @@ class cell_nucleus_segmentor(InferenceEngine):
         tensor = self.mini_transform(image_grayscale_numpy).unsqueeze(0).to(self.device)
         return tensor
 
-    def predict(self, image_path, pred_size = (350,250)):
+    def predict(self, image_path = None, pred_size = (350,250), image = None):
         """
-        Loads an image from image_path and converts it to grayscale, 
+        Loads an image from image_path (or uses a provided numpy array) and converts it to grayscale, 
         then passes it through the model and returns centroids of the segmented features.
         reference{
             https://github.com/DevoLearn/devolearn#segmenting-the-c-elegans-embryo
         }
 
         Args:
-            image_path (str): path to image
-            pred_size (tuple, optional): size of output image,(width,height). Defaults to (350,250)
+            image_path (str, optional): path to image. Defaults to None.
+            pred_size (tuple, optional): size of output image,(width,height). Defaults to (350,250).
+            image (np.ndarray, optional): in-memory numpy array image. Defaults to None.
 
         Returns:
             np.array : 1 channel image.
 
         """
 
-        im = cv2.imread(image_path,0)
+        if image is not None:
+            im = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+        elif image_path is not None:
+            im = cv2.imread(image_path, 0)
+        else:
+            raise ValueError("Either image_path or image must be provided.")
         tensor = self.preprocess(im)
 
         # The model has issues with the latest PyTorch versions, which causes
