@@ -138,9 +138,11 @@ class cell_membrane_segmentor(InferenceEngine):
         }
 
         Args:
-            image_path (str): path to image
+            image_path (str, optional): path to image. Defaults to None.
             pred_size (tuple, optional): size of output image,(width,height). Defaults to (350,250).
             centroid_mode (bool, optional): set to true to return both the segmented image and the list of centroids. Defaults to False.
+            color_mode (bool, optional): set to true for 3-channel centroid image. Defaults to False.
+            image (np.ndarray, optional): in-memory numpy array image. Defaults to None.
 
         Returns:
             centroid_mode set to False:
