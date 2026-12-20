@@ -88,3 +88,34 @@ def test_predict_from_video_ignore_exceeds_frame_count():
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 0
     cap.release.assert_called_once()
+
+
+def test_predict_from_video_negative_ignore_counts():
+    model = _make_stub_model([10, 20, 30])
+    cap = _make_fake_capture(3)
+
+    with patch("cv2.VideoCapture", return_value=cap):
+        df = model.predict_from_video(
+            "dummy.mov",
+            save_csv=False,
+            ignore_first_n_frames=-2,
+            ignore_last_n_frames=-1,
+        )
+
+    assert df["A"].tolist() == [10, 20, 30]
+    cap.release.assert_called_once()
+
+
+def test_predict_from_video_releases_capture_on_exception():
+    model = _make_stub_model([10])
+    cap = MagicMock()
+    cap.read.side_effect = RuntimeError("decode failure")
+
+    with patch("cv2.VideoCapture", return_value=cap):
+        try:
+            model.predict_from_video("dummy.mov", save_csv=False)
+            assert False, "Expected RuntimeError"
+        except RuntimeError:
+            pass
+
+    cap.release.assert_called_once()
