@@ -136,17 +136,22 @@ class lineage_population_model(InferenceEngine):
 
         preds = deque()
 
-        while success: 
-            success, image = vidObj.read() 
-            
-            try:
-                image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-                image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-                images.append(image)
-                
-            except:
-                print("skipped possible corrupt frame number : ", count)
-            count += 1 
+        try:
+            while success:
+                success, image = vidObj.read()
+                if not success:
+                    break
+
+                try:
+                    image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+                    image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+                    images.append(image)
+
+                except:
+                    print("skipped possible corrupt frame number : ", count)
+                count += 1
+        finally:
+            vidObj.release()
         
         if notebook_mode == True:
             for i in tqdm_notebook(range(len(images)), desc='Predicting from video file:  :'):
@@ -166,19 +171,23 @@ class lineage_population_model(InferenceEngine):
        
         df = pd.DataFrame(preds, columns = ["A", "E", "M", "P", "C", "D", "Z"]) 
 
-        if ignore_first_n_frames != 0:
-            df= df.tail(df.shape[0] - ignore_first_n_frames)
+        ignore_first_n_frames = max(0, ignore_first_n_frames)
+        ignore_last_n_frames = max(0, ignore_last_n_frames)
 
+        if ignore_first_n_frames > 0:
+            df = df.tail(max(0, df.shape[0] - ignore_first_n_frames))
 
-        if ignore_last_n_frames != 0:
-            df= df.head(df.shape[0] - ignore_last_n_frames)
+        if ignore_last_n_frames > 0:
+            df = df.head(max(0, df.shape[0] - ignore_last_n_frames))
 
         a_values = df["A"].values
+        limit = len(a_values)
 
-        for limit in range(len(a_values)):  ## show preds upto 250 A cells 
-            if a_values[limit]>=250:
+        for idx in range(len(a_values)):  ## show preds upto 250 A cells
+            if a_values[idx] >= A_population_upper_limit:
+                limit = idx
                 break
-        
+
         df = df.head(limit)
 
         if save_csv == True:
