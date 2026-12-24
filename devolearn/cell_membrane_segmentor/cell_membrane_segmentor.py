@@ -193,25 +193,20 @@ class cell_membrane_segmentor(InferenceEngine):
                 list : list containing the names of the entries in the save_folder directory 
         """
         
-        vidObj = cv2.VideoCapture(video_path)   
-        success = 1
+        frames = self.load_video_frames(video_path)
         images = deque()
-        count = 0
 
         if centroid_mode == True:
             filenames_centroids = []
 
-        while success: 
-            success, image = vidObj.read() 
-            
+        for count, image in enumerate(frames):
             try:
-                image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+                if image.ndim == 3:
+                    image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
                 images.append(image)
-                 
-            except:
+            except Exception:
                 # print("skipped possible corrupt frame number : ", count)
                 pass
-            count += 1 
         
         if os.path.isdir(save_folder) == False:
             os.mkdir(save_folder)
@@ -227,7 +222,7 @@ class cell_membrane_segmentor(InferenceEngine):
                     filenames_centroids.append([save_name, centroids])
 
                 res = cv2.resize(res,pred_size)
-                cv2.imwrite(save_name, res*255)
+                self.save_image(save_name, res*255)
         else :
             for i in tqdm(range(len(images)), desc = "saving predictions: "):
                 save_name = save_folder + "/" + str(i) + ".jpg"
@@ -239,7 +234,7 @@ class cell_membrane_segmentor(InferenceEngine):
                     filenames_centroids.append([save_name, centroids])
 
                 res = cv2.resize(res,pred_size)
-                cv2.imwrite(save_name, res*255)
+                self.save_image(save_name, res*255)
 
         if centroid_mode == True:
             df = pd.DataFrame(filenames_centroids, columns = ["filenames", "centroids"])
