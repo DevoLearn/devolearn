@@ -129,29 +129,19 @@ class lineage_population_model(InferenceEngine):
         """
         A_population_upper_limit = 250
 
-        vidObj = cv2.VideoCapture(video_path)   
-        success = 1
+        frames = self.load_video_frames(video_path)
         images = deque()
-        count = 0
 
         preds = deque()
 
-        try:
-            while success:
-                success, image = vidObj.read()
-                if not success:
-                    break
-
-                try:
+        for count, image in enumerate(frames):
+            try:
+                if image.ndim == 3:
                     image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-                    image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-                    images.append(image)
-
-                except:
-                    print("skipped possible corrupt frame number : ", count)
-                count += 1
-        finally:
-            vidObj.release()
+                image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
+                images.append(image)
+            except Exception:
+                print("skipped possible corrupt frame number : ", count)
         
         if notebook_mode == True:
             for i in tqdm_notebook(range(len(images)), desc='Predicting from video file:  :'):
