@@ -108,22 +108,27 @@ class cell_membrane_segmentor(InferenceEngine):
 
 
     def download_checkpoint(self):
+        import inspect
+
         if hasattr(smp, "decoders") and hasattr(smp.decoders, "fpn"):
             import sys
             if "segmentation_models_pytorch.fpn" not in sys.modules:
                 sys.modules["segmentation_models_pytorch.fpn"] = smp.decoders.fpn
             if "segmentation_models_pytorch.fpn.model" not in sys.modules:
                 sys.modules["segmentation_models_pytorch.fpn.model"] = smp.decoders.fpn.model
-        try:
-            # print("model already downloaded, loading model...")
-            self.model = torch.load(self.model_dir + "/" + self.model_name, map_location= self.device) 
-        except:
+
+        model_path = os.path.join(self.model_dir, self.model_name)
+        load_kwargs = {"map_location": self.device}
+        if "weights_only" in inspect.signature(torch.load).parameters:
+            load_kwargs["weights_only"] = False
+
+        if not os.path.isfile(model_path):
             print("model not found, downloading from:", self.model_url)
-            if os.path.isdir(self.model_dir) == False:
+            if not os.path.isdir(self.model_dir):
                 os.mkdir(self.model_dir)
-            filename = wget.download(self.model_url, out= self.model_dir)
-            # print(filename)
-            self.model = torch.load(self.model_dir + "/" + self.model_name, map_location= self.device) 
+            wget.download(self.model_url, out=self.model_dir)
+
+        self.model = torch.load(model_path, **load_kwargs)
 
     def preprocess(self, image_grayscale_numpy):
 
