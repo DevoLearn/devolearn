@@ -1,5 +1,6 @@
 import os
 import cv2
+import imageio.v2 as imageio
 import numpy as np
 from PIL import Image
 
@@ -39,13 +40,45 @@ class InferenceEngine():
         if isinstance(image_input, (str, os.PathLike)):
             if not os.path.exists(image_input):
                 raise FileNotFoundError(f"Image file not found: {image_input}")
-            if to_grayscale:
-                im = cv2.imread(str(image_input), 0)
-            else:
-                im = cv2.imread(str(image_input))
-            if im is None:
+            try:
+                im = np.asarray(imageio.imread(str(image_input)))
+            except Exception as exc:
+                raise ValueError(f"Failed to read image from path: {image_input}") from exc
+            if im is None or im.size == 0:
                 raise ValueError(f"Failed to read image from path: {image_input}")
-            return im
+            if im.dtype != np.uint8:
+                if np.issubdtype(im.dtype, np.floating) and im.max() <= 1.0:
+                    im = (im * 255).astype(np.uint8)
+                else:
+                    im = np.clip(im, 0, 255).astype(np.uint8)
+            if to_grayscale:
+                if im.ndim == 2:
+                    return im
+                elif im.ndim == 3:
+                    if im.shape[2] == 1:
+                        return im.squeeze(axis=-1)
+                    elif im.shape[2] == 3:
+                        return cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)
+                    elif im.shape[2] == 4:
+                        return cv2.cvtColor(im, cv2.COLOR_RGBA2GRAY)
+                    else:
+                        raise ValueError(f"Unsupported number of channels in image array: {im.shape[2]}")
+                else:
+                    raise ValueError(f"Unsupported array dimensions: {im.ndim}")
+            else:
+                if im.ndim == 2:
+                    return cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+                elif im.ndim == 3:
+                    if im.shape[2] == 1:
+                        return cv2.cvtColor(im.squeeze(axis=-1), cv2.COLOR_GRAY2BGR)
+                    elif im.shape[2] == 3:
+                        return cv2.cvtColor(im, cv2.COLOR_RGB2BGR)
+                    elif im.shape[2] == 4:
+                        return cv2.cvtColor(im, cv2.COLOR_RGBA2BGR)
+                    else:
+                        raise ValueError(f"Unsupported number of channels in image array: {im.shape[2]}")
+                else:
+                    raise ValueError(f"Unsupported array dimensions: {im.ndim}")
         elif isinstance(image_input, np.ndarray):
             im = image_input.copy()
             if np.issubdtype(im.dtype, np.floating) and im.max() <= 1.0:
@@ -89,6 +122,66 @@ class InferenceEngine():
             raise TypeError(
                 f"Expected image file path (str), numpy array (np.ndarray), or PIL Image, got {type(image_input)}"
             )
+
+    @staticmethod
+    def load_video_frames(video_path):
+        """Reads all frames from a video file using decord (if installed), imageio, or OpenCV fallback.
+
+        Args:
+            video_path (str, os.PathLike): Path to the video file.
+
+        Returns:
+            list[np.ndarray]: List of video frames as numpy arrays (RGB uint8 when loaded via decord/imageio).
+        """
+        video_path = str(video_path)
+        if not os.path.exists(video_path):
+            raise FileNotFoundError(f"Video file not found: {video_path}")
+
+        # 1. Prefer decord when available for fastest video decoding
+        try:
+            import decord
+            vr = decord.VideoReader(video_path)
+            return [vr[i].asnumpy() for i in range(len(vr))]
+        except ImportError:
+            pass
+        except Exception:
+            pass
+
+        # 2. Use imageio as the default backend
+        try:
+            reader = imageio.get_reader(video_path)
+            try:
+                return [np.asarray(frame) for frame in reader]
+            finally:
+                reader.close()
+        except Exception:
+            pass
+
+        # 3. Fallback to OpenCV if neither decord nor imageio can decode the file
+        vid_obj = cv2.VideoCapture(video_path)
+        frames = []
+        try:
+            while True:
+                success, frame = vid_obj.read()
+                if not success or frame is None:
+                    break
+                frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        finally:
+            vid_obj.release()
+        return frames
+
+    @staticmethod
+    def save_image(save_path, image):
+        """Saves an image array to disk using imageio.
+
+        Args:
+            save_path (str, os.PathLike): Destination file path.
+            image (np.ndarray): Image array to write.
+        """
+        arr = np.asarray(image)
+        if arr.dtype != np.uint8:
+            arr = np.clip(arr, 0, 255).astype(np.uint8)
+        imageio.imwrite(str(save_path), arr)
 
     def __repr__(self):
         return str(self.model) if self.model is not None else super().__repr__()

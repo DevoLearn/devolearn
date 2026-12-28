@@ -153,6 +153,49 @@ class test(unittest.TestCase):
         with self.assertRaises(TypeError):
             segmentor.predict(12345)
 
+    def test_imageio_io_helpers(self):
+        """Test InferenceEngine load_image, save_image, and load_video_frames helpers."""
+        import tempfile
+        from devolearn.base_inference_engine import InferenceEngine
+
+        test_dir = os.path.dirname(__file__)
+        img_path = os.path.join(test_dir, "sample_data", "images", "seg_sample.jpg")
+        video_path = os.path.join(test_dir, "sample_data", "videos", "seg_sample.mov")
+
+        # load_image from file path (grayscale & color)
+        im_gray = InferenceEngine.load_image(img_path, to_grayscale=True)
+        self.assertEqual(im_gray.ndim, 2)
+        self.assertEqual(im_gray.dtype, np.uint8)
+
+        im_color = InferenceEngine.load_image(img_path, to_grayscale=False)
+        self.assertEqual(im_color.ndim, 3)
+        self.assertEqual(im_color.shape[2], 3)
+        self.assertEqual(im_color.dtype, np.uint8)
+
+        # load_image error handling
+        with self.assertRaises(FileNotFoundError):
+            InferenceEngine.load_image(os.path.join(test_dir, "does_not_exist.png"))
+
+        # save_image round-trip (including float clipping)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_path = os.path.join(tmpdir, "saved.png")
+            float_img = im_gray.astype(np.float32)
+            InferenceEngine.save_image(out_path, float_img)
+            self.assertTrue(os.path.exists(out_path))
+            reloaded = InferenceEngine.load_image(out_path, to_grayscale=True)
+            self.assertEqual(reloaded.shape, im_gray.shape)
+            self.assertEqual(reloaded.dtype, np.uint8)
+
+        # load_video_frames reads frames cleanly
+        frames = InferenceEngine.load_video_frames(video_path)
+        self.assertIsInstance(frames, list)
+        self.assertGreater(len(frames), 0)
+        self.assertEqual(frames[0].ndim, 3)
+
+        # load_video_frames error handling
+        with self.assertRaises(FileNotFoundError):
+            InferenceEngine.load_video_frames(os.path.join(test_dir, "missing_video.mov"))
+
 if __name__ == '__main__':
 
     unittest.main()

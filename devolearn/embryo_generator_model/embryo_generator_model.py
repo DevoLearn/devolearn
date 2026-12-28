@@ -148,11 +148,11 @@ class embryo_generator_model(InferenceEngine):
             for i in tqdm_notebook(range(n), desc = "generating images :"):
                 filename = foldername + "/" + str(i) + ".jpg"
                 gen_image = self.generate()  ## 2d numpy array 
-                cv2.imwrite(filename, gen_image)
+                self.save_image(filename, gen_image)
         else:
             for i in tqdm(range(n), desc = "generating images :"):
                 filename = foldername + "/" + str(i) + ".jpg"
                 gen_image = self.generate()  ## 2d numpy array 
-                cv2.imwrite(filename, gen_image)
+                self.save_image(filename, gen_image)
 
         print ("Saved ", n, " images in", foldername)
