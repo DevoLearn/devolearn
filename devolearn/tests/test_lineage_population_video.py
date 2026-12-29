@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
+import pytest
 import torch
 
 from devolearn.lineage_population_model.lineage_population_model import (
@@ -29,55 +30,49 @@ def _make_stub_model(a_values):
     return instance
 
 
-def _make_fake_capture(n_frames):
+def _patch_frames(n_frames):
+    """Replace the video reader with one that returns n_frames black frames."""
     frame = np.zeros((16, 16, 3), dtype=np.uint8)
-    cap = MagicMock()
-    cap.read.side_effect = [(True, frame.copy()) for _ in range(n_frames)] + [
-        (False, None)
-    ]
-    return cap
+    return patch.object(
+        lineage_population_model,
+        "load_video_frames",
+        return_value=[frame.copy() for _ in range(n_frames)],
+    )
 
 
-def test_predict_from_video_empty_returns_empty_df_and_releases():
+def test_predict_from_video_empty_returns_empty_df():
     model = _make_stub_model([])
-    cap = _make_fake_capture(0)
 
-    with patch("cv2.VideoCapture", return_value=cap):
+    with _patch_frames(0):
         df = model.predict_from_video("dummy.mov", save_csv=False)
 
     assert isinstance(df, pd.DataFrame)
     assert list(df.columns) == ["A", "E", "M", "P", "C", "D", "Z"]
     assert len(df) == 0
-    cap.release.assert_called_once()
 
 
 def test_predict_from_video_keeps_last_frame_below_limit():
     model = _make_stub_model([10, 20, 30])
-    cap = _make_fake_capture(3)
 
-    with patch("cv2.VideoCapture", return_value=cap):
+    with _patch_frames(3):
         df = model.predict_from_video("dummy.mov", save_csv=False)
 
     assert df["A"].tolist() == [10, 20, 30]
-    cap.release.assert_called_once()
 
 
 def test_predict_from_video_stops_at_upper_limit():
     model = _make_stub_model([10, 200, 250, 255])
-    cap = _make_fake_capture(4)
 
-    with patch("cv2.VideoCapture", return_value=cap):
+    with _patch_frames(4):
         df = model.predict_from_video("dummy.mov", save_csv=False)
 
     assert df["A"].tolist() == [10, 200]
-    cap.release.assert_called_once()
 
 
 def test_predict_from_video_ignore_exceeds_frame_count():
     model = _make_stub_model([10, 20])
-    cap = _make_fake_capture(2)
 
-    with patch("cv2.VideoCapture", return_value=cap):
+    with _patch_frames(2):
         df = model.predict_from_video(
             "dummy.mov",
             save_csv=False,
@@ -87,14 +82,12 @@ def test_predict_from_video_ignore_exceeds_frame_count():
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 0
-    cap.release.assert_called_once()
 
 
 def test_predict_from_video_negative_ignore_counts():
     model = _make_stub_model([10, 20, 30])
-    cap = _make_fake_capture(3)
 
-    with patch("cv2.VideoCapture", return_value=cap):
+    with _patch_frames(3):
         df = model.predict_from_video(
             "dummy.mov",
             save_csv=False,
@@ -103,19 +96,26 @@ def test_predict_from_video_negative_ignore_counts():
         )
 
     assert df["A"].tolist() == [10, 20, 30]
-    cap.release.assert_called_once()
 
 
-def test_predict_from_video_releases_capture_on_exception():
+def test_predict_from_video_missing_file_raises():
     model = _make_stub_model([10])
+
+    with pytest.raises(FileNotFoundError):
+        model.predict_from_video("does_not_exist.mov", save_csv=False)
+
+
+def test_load_video_frames_opencv_fallback_releases_capture(tmp_path):
+    video = tmp_path / "video.mov"
+    video.touch()
     cap = MagicMock()
     cap.read.side_effect = RuntimeError("decode failure")
 
-    with patch("cv2.VideoCapture", return_value=cap):
-        try:
-            model.predict_from_video("dummy.mov", save_csv=False)
-            assert False, "Expected RuntimeError"
-        except RuntimeError:
-            pass
+    with patch.dict("sys.modules", {"decord": None}), patch(
+        "devolearn.base_inference_engine.imageio.get_reader",
+        side_effect=ValueError("no backend"),
+    ), patch("cv2.VideoCapture", return_value=cap):
+        with pytest.raises(RuntimeError):
+            lineage_population_model.load_video_frames(video)
 
     cap.release.assert_called_once()

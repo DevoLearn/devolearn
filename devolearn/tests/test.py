@@ -33,7 +33,7 @@ class test(unittest.TestCase):
             self.assertTrue(np.issubdtype(type(v), np.integer), f"{k} should be integer dtype")
             self.assertGreaterEqual(int(v), 0)
 
-        arr_pred = model.predict(image = cv2.imread(img_path, 0))
+        arr_pred = model.predict(image = cv2.imread(img_path))
         self.assertEqual(pred, arr_pred, "numpy array prediction must match image_path prediction")
 
         # Test prediction with numpy array (local variable)
