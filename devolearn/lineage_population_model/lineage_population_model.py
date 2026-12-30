@@ -60,6 +60,18 @@ class lineage_population_model(InferenceEngine):
                                             transforms.Normalize((0.5,), (0.5,))
                                             ])
 
+    def _scale_preds(self, pred):
+        """Converts the raw output of the model into cell counts.
+
+        Args:
+            pred (numpy.ndarray): model output with shape (1, 7).
+
+        Returns:
+            numpy.ndarray: 1D array of non-negative integers
+        """
+        counts = self.scaler.inverse_transform(pred).flatten()
+        return np.maximum(counts, 0).astype(int)
+
     def predict(self, image_path = None, image = None):
         """Loads an image from image_path or in-memory array/PIL image, 
         then passes it though the model and returns a dictionary 
@@ -81,7 +93,7 @@ class lineage_population_model(InferenceEngine):
         tensor = self.transforms(image).unsqueeze(0).to(self.device)
         pred = self.model(tensor).detach().cpu().numpy().reshape(1,-1)
 
-        pred_scaled = (self.scaler.inverse_transform(pred).flatten()).astype(np.uint8)
+        pred_scaled = self._scale_preds(pred)
 
         pred_dict = {
             "A": pred_scaled[0],
@@ -147,13 +159,13 @@ class lineage_population_model(InferenceEngine):
             for i in tqdm_notebook(range(len(images)), desc='Predicting from video file:  :'):
                 tensor = self.transforms(images[i]).unsqueeze(0).to(self.device)
                 pred = self.model(tensor).detach().cpu().numpy().reshape(1,-1)
-                pred_scaled = (self.scaler.inverse_transform(pred).flatten()).astype(np.uint8)
+                pred_scaled = self._scale_preds(pred)
                 preds.append(pred_scaled)
         else :
             for i in tqdm(range(len(images)), desc='Predicting from video file:  :'):
                 tensor = self.transforms(images[i]).unsqueeze(0).to(self.device)
                 pred = self.model(tensor).detach().cpu().numpy().reshape(1,-1)
-                pred_scaled = (self.scaler.inverse_transform(pred).flatten()).astype(np.uint8)
+                pred_scaled = self._scale_preds(pred)
                 preds.append(pred_scaled)
 
         if postprocess:    
