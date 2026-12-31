@@ -221,24 +221,24 @@ class cell_membrane_segmentor(InferenceEngine):
                 save_name = save_folder + "/" + str(i) + ".jpg"
                 tensor = self.mini_transform(images[i]).unsqueeze(0).to(self.device)
                 res = self.model(tensor).detach().cpu().numpy()[0][0]
+                res = cv2.resize(res,pred_size)
 
                 if centroid_mode == True:
                     res, centroids = generate_centroid_image(res, color_mode = color_mode)
                     filenames_centroids.append([save_name, centroids])
 
-                res = cv2.resize(res,pred_size)
                 self.save_image(save_name, res*255)
         else :
             for i in tqdm(range(len(images)), desc = "saving predictions: "):
                 save_name = save_folder + "/" + str(i) + ".jpg"
                 tensor = self.mini_transform(images[i]).unsqueeze(0).to(self.device)
                 res = self.model(tensor).detach().cpu().numpy()[0][0]
+                res = cv2.resize(res,pred_size)
 
                 if centroid_mode == True:
                     res, centroids = generate_centroid_image(res, color_mode = color_mode)
                     filenames_centroids.append([save_name, centroids])
 
-                res = cv2.resize(res,pred_size)
                 self.save_image(save_name, res*255)
 
         if centroid_mode == True:
