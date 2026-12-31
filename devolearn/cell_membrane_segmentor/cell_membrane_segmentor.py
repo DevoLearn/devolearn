@@ -216,6 +216,11 @@ class cell_membrane_segmentor(InferenceEngine):
         if os.path.isdir(save_folder) == False:
             os.mkdir(save_folder)
 
+        # The model has issues with the latest PyTorch versions, which causes
+        # AttributeError: 'Upsample' object has no attribute 'recompute_scale_factor'
+        # To avoid this, we manually set the recompute_scale_factor attribute to None
+        self.model.segmentation_head[1].recompute_scale_factor = None
+
         if notebook_mode == True:
             for i in tqdm_notebook(range(len(images)), desc = "saving predictions: "):    
                 save_name = save_folder + "/" + str(i) + ".jpg"
@@ -226,8 +231,9 @@ class cell_membrane_segmentor(InferenceEngine):
                 if centroid_mode == True:
                     res, centroids = generate_centroid_image(res, color_mode = color_mode)
                     filenames_centroids.append([save_name, centroids])
-
-                self.save_image(save_name, res*255)
+                    self.save_image(save_name, res)
+                else:
+                    self.save_image(save_name, res*255)
         else :
             for i in tqdm(range(len(images)), desc = "saving predictions: "):
                 save_name = save_folder + "/" + str(i) + ".jpg"
@@ -238,8 +244,9 @@ class cell_membrane_segmentor(InferenceEngine):
                 if centroid_mode == True:
                     res, centroids = generate_centroid_image(res, color_mode = color_mode)
                     filenames_centroids.append([save_name, centroids])
-
-                self.save_image(save_name, res*255)
+                    self.save_image(save_name, res)
+                else:
+                    self.save_image(save_name, res*255)
 
         if centroid_mode == True:
             df = pd.DataFrame(filenames_centroids, columns = ["filenames", "centroids"])
