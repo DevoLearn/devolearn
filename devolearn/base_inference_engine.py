@@ -81,10 +81,12 @@ class InferenceEngine():
                     raise ValueError(f"Unsupported array dimensions: {im.ndim}")
         elif isinstance(image_input, np.ndarray):
             im = image_input.copy()
+            if im.size == 0:
+                raise ValueError("Empty image array provided.")
             if np.issubdtype(im.dtype, np.floating) and im.max() <= 1.0:
-                im = (im * 255).astype(np.uint8)
+                im = np.clip(im * 255, 0, 255).astype(np.uint8)
             elif im.dtype != np.uint8:
-                im = im.astype(np.uint8)
+                im = np.clip(im, 0, 255).astype(np.uint8)
 
             if to_grayscale:
                 if im.ndim == 2:
