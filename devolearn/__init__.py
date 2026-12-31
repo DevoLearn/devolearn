@@ -8,7 +8,7 @@ __version__ = "0.3.0"
 
 ## folder names below
 __all__ = [
-    "lineage_populaton_model",
+    "lineage_population_model",
     "embryo_generator_model",
     "cell_membrane_segmentor",
     "cell_nucleus_segmentor",
