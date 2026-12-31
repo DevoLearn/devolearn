@@ -89,16 +89,13 @@ class embryo_generator_model(InferenceEngine):
         # print("at : ", os.path.dirname(__file__))
         #print("Searching here.. ",self.model_dir + "/" + self.model_name)
 
-        try:
-            # print("model already downloaded, loading model...")
-            self.generator.load_state_dict(torch.load(self.model_dir + "/" + self.model_name, map_location= self.device))
-        except:
+        model_path = os.path.join(self.model_dir, self.model_name)
+        if not os.path.isfile(model_path):
             print("model not found, downloading from: ", self.model_url)
-            if os.path.isdir(self.model_dir) == False:
+            if not os.path.isdir(self.model_dir):
                 os.mkdir(self.model_dir)
-            filename = wget.download(self.model_url, out= self.model_dir)
-            # print(filename)
-            self.generator.load_state_dict(torch.load(self.model_dir + "/" + self.model_name, map_location= self.device))
+            wget.download(self.model_url, out=self.model_dir)
+        self.generator.load_state_dict(torch.load(model_path, map_location=self.device))
         
         self.generator.to(self.device)
 
