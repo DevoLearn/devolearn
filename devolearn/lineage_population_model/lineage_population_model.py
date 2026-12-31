@@ -153,6 +153,11 @@ class lineage_population_model(InferenceEngine):
                 images.append(image)
             except Exception:
                 print("skipped possible corrupt frame number : ", count)
+
+        ## drop the ignored frames here, so that they cannot affect the postprocessing
+        ignore_first_n_frames = max(0, ignore_first_n_frames)
+        ignore_last_n_frames = max(0, ignore_last_n_frames)
+        images = list(images)[ignore_first_n_frames : max(0, len(images) - ignore_last_n_frames)]
         
         if notebook_mode == True:
             for i in tqdm_notebook(range(len(images)), desc='Predicting from video file:  :'):
@@ -171,15 +176,7 @@ class lineage_population_model(InferenceEngine):
             preds=self.postprocess_preds(preds)
        
         df = pd.DataFrame(preds, columns = ["A", "E", "M", "P", "C", "D", "Z"]) 
-
-        ignore_first_n_frames = max(0, ignore_first_n_frames)
-        ignore_last_n_frames = max(0, ignore_last_n_frames)
-
-        if ignore_first_n_frames > 0:
-            df = df.tail(max(0, df.shape[0] - ignore_first_n_frames))
-
-        if ignore_last_n_frames > 0:
-            df = df.head(max(0, df.shape[0] - ignore_last_n_frames))
+        df.index += ignore_first_n_frames  ## keep the frame numbers of the video
 
         a_values = df["A"].values
         limit = len(a_values)
