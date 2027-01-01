@@ -24,8 +24,17 @@ class InferenceEngine():
         raise NotImplementedError
 
     @staticmethod
+    def _scale_16_bit(im):
+        """Scales 16-bit images to 8 bits, unless their values already fit into 8 bits."""
+        if im.dtype.kind == "u" and im.dtype.itemsize == 2 and im.size and im.max() > 255:
+            return (im // 256).astype(np.uint8)
+        return im
+
+    @staticmethod
     def load_image(image_input, to_grayscale=True):
         """Loads and standardizes an image from a file path, numpy array, or PIL Image.
+
+        16-bit images are scaled to 8 bits.
 
         Args:
             image_input (str, os.PathLike, np.ndarray, PIL.Image.Image): Input image or path to image.
@@ -36,6 +45,8 @@ class InferenceEngine():
         """
         if image_input is None:
             raise ValueError("No image input provided. Expected a file path, numpy array, or PIL Image.")
+        if isinstance(image_input, np.ndarray):
+            image_input = InferenceEngine._scale_16_bit(image_input)
 
         if isinstance(image_input, (str, os.PathLike)):
             if not os.path.exists(image_input):
@@ -46,6 +57,7 @@ class InferenceEngine():
                 raise ValueError(f"Failed to read image from path: {image_input}") from exc
             if im is None or im.size == 0:
                 raise ValueError(f"Failed to read image from path: {image_input}")
+            im = InferenceEngine._scale_16_bit(im)
             if im.dtype != np.uint8:
                 if np.issubdtype(im.dtype, np.floating) and im.max() <= 1.0:
                     im = (im * 255).astype(np.uint8)
@@ -113,6 +125,10 @@ class InferenceEngine():
                 else:
                     raise ValueError(f"Unsupported array dimensions: {im.ndim}")
         elif isinstance(image_input, Image.Image):
+            # older Pillow versions open 16-bit PNG files in mode "I"
+            if image_input.mode.startswith("I;16") or (image_input.mode == "I" and image_input.format == "PNG"):
+                im = np.array(image_input).astype(np.uint16)
+                image_input = Image.fromarray(InferenceEngine._scale_16_bit(im).astype(np.uint8))
             if to_grayscale:
                 return np.array(image_input.convert('L'))
             else:
